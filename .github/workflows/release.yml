@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  # Dry run: build and smoke-test the archives, without publishing, when release tooling changes.
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/package-release.ps1"
+      - "scripts/package-smoke.ps1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@077fee5b0788f1a772d4c6ce2814159cd1d6632b # 1.88.0
+        with:
+          toolchain: 1.88.0
+      - name: Require tag and workspace version agreement
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw "release tag must be vMAJOR.MINOR.PATCH"
+          }
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $versions = @($metadata.packages | Select-Object -ExpandProperty version -Unique)
+          if ($versions.Count -ne 1 -or $env:GITHUB_REF_NAME -cne "v$($versions[0])") {
+            throw "release tag does not match the workspace package version"
+          }
+
+  gates:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  native:
+    needs: gates
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@077fee5b0788f1a772d4c6ce2814159cd1d6632b # 1.88.0
+        with:
+          toolchain: 1.88.0
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+        with:
+          key: release-${{ matrix.target }}
+      - name: Set reproducible source timestamp
+        shell: pwsh
+        run: |
+          "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build native archive
+        shell: pwsh
+        run: ./scripts/package-release.ps1 -Target ${{ matrix.target }} -OutputDirectory dist
+      - name: Smoke-test the packaged binaries
+        shell: pwsh
+        run: |
+          $archive = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(zip|tar\.gz)$' })
+          if ($archive.Count -ne 1) { throw "expected exactly one release archive" }
+          ./scripts/package-smoke.ps1 -Archive $archive[0].FullName
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: native-*
+          path: dist
+          merge-multiple: true
+      - name: Generate unified checksums
+        shell: pwsh
+        run: |
+          foreach ($target in @("x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu")) {
+            $archive = @(Get-ChildItem dist -File | Where-Object { $_.Name -match "-$target\.(zip|tar\.gz)$" })
+            if ($archive.Count -ne 1) { throw "expected exactly one archive for $target" }
+          }
+          $assets = Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(zip|tar\.gz)$' } | Sort-Object Name
+          $lines = foreach ($asset in $assets) {
+            $hash = (Get-FileHash -LiteralPath $asset.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash *$($asset.Name)"
+          }
+          [IO.File]::WriteAllText((Join-Path $PWD "dist/SHA256SUMS"), ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+      - name: Attest build provenance with keyless Sigstore identity
+        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4.1.0
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Publish GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release already exists; refusing to replace assets" >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag \
+            --title "Impossible OCR $GITHUB_REF_NAME" \
+            --generate-notes

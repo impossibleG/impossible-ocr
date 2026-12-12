@@ -79,6 +79,7 @@ packaging-qualified, but inference on Linux has not been qualified yet (see belo
 - [Product contract](docs/product-contract.md)
 - [Model admission boundary](docs/model-admission.md)
 - [Native ONNX Runtime packaging](docs/onnxruntime-packaging.md)
+- [Releasing and verifying release archives](docs/releasing.md)
 - [Deferred work and cross-project lessons](docs/backlog.md)
 
 The backlog records possible follow-up work only. It does not block the current v0.1 scope and does

@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Release tags run the same gates before packaging.
+  workflow_call:
 
 permissions:
   contents: read

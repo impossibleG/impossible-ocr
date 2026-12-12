@@ -2,6 +2,7 @@
 name = "impossible-ocr-server"
 description = "Local-first bounded server shell for Impossible OCR"
 publish = false
+default-run = "impossible-ocr-server"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

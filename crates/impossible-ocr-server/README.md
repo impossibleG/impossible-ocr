@@ -54,8 +54,12 @@ session pairs, and warms every lane before readiness becomes true. It never scan
 `PATH`, or downloads artifacts. `--runtime-lanes` cannot exceed request concurrency, and lanes times
 the larger per-session thread setting cannot exceed `--runtime-cpu-budget`.
 
-Use the `import-model-bundle` binary to import the four exact, already-downloaded PaddlePaddle model
-and configuration files into a chosen store. The import is offline, verifies every pinned size and
+Use `impossible-ocr models install --model-store <absolute-store>` to download and verify the
+curated bundle explicitly before startup, and `impossible-ocr models status` to check it offline.
+Installation follows only the pinned upstream revisions through an exact HTTPS host allowlist and
+binds every file to its pinned byte length and SHA-256. On hosts without network access, use the
+`import-model-bundle` binary to import the four exact, already-downloaded PaddlePaddle model and
+configuration files into a chosen store. The import is offline, verifies every pinned size and
 SHA-256, validates the configuration and dictionary, and promotes the complete bundle atomically.
 It never accepts a source URL or scans for model files.
 

@@ -40,11 +40,16 @@ pub const CURATED_BUNDLE_ID: &str = "paddlex-ocr-3.7-max960";
 const BUNDLE: &str = CURATED_BUNDLE_ID;
 const DET_REV: &str = "e6f4fa85f00e168c862bc462aebca69eef9b3d3d";
 const REC_REV: &str = "3fafbc3b5dcf93dd72add9f48368be8a3a2cd33b";
+// Exact Hugging Face hosts that serve the pinned revisions. Graph downloads currently redirect
+// to the regional `*.cdn.hf.co` bridge; every byte is still bound to the pinned SHA-256.
 const HOSTS: &[&str] = &[
     "huggingface.co",
     "cdn-lfs.hf.co",
     "cdn-lfs-us-1.hf.co",
+    "cdn-lfs-eu-1.hf.co",
     "cas-bridge.xethub.hf.co",
+    "us.aws.cdn.hf.co",
+    "us.gcp.cdn.hf.co",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -1802,6 +1807,31 @@ mod tests {
             7_848_423
         );
         assert!(!format!("{manifest:?}").contains("resolve/"));
+    }
+
+    #[test]
+    fn downloads_follow_only_exact_https_hugging_face_hosts() {
+        let url = |value: &str| Url::parse(value).unwrap_or_else(|_| unreachable!());
+        for approved in [
+            "https://huggingface.co/PaddlePaddle/x/resolve/0/inference.onnx",
+            "https://us.aws.cdn.hf.co/xet-bridge-us/0/1?signature=redacted",
+            "https://us.gcp.cdn.hf.co/xet-bridge-us/0/1",
+            "https://cas-bridge.xethub.hf.co/xet-bridge-us/0/1",
+            "https://cdn-lfs-eu-1.hf.co/repos/0/1",
+        ] {
+            assert!(valid_url(&url(approved), false), "{approved}");
+        }
+        for rejected in [
+            "http://us.aws.cdn.hf.co/xet-bridge-us/0/1",
+            "https://us.aws.cdn.hf.co:8443/xet-bridge-us/0/1",
+            "https://user@us.aws.cdn.hf.co/xet-bridge-us/0/1",
+            "https://evil.cdn.hf.co/xet-bridge-us/0/1",
+            "https://us.aws.cdn.hf.co.example.com/0",
+            "https://huggingface.co.example.com/0",
+            "http://127.0.0.1/0",
+        ] {
+            assert!(!valid_url(&url(rejected), false), "{rejected}");
+        }
     }
 
     #[test]

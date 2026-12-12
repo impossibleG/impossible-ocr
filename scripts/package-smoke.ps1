@@ -97,3 +97,7 @@ finally {
     if ($null -ne $server -and -not $server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# `models status` exits 1 for the expected empty store; do not let that native exit code become the
+# script's result once every assertion has passed.
+exit 0

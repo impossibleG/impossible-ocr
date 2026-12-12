@@ -3,6 +3,8 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $scanner = "scripts/privacy-scan.ps1"
 $binaryAllowlist = [ordered]@{
     "docs/assets/impossible-ocr-header.png" = "527a01bd6012b903d71046ffca627b942749a02728e704bba7bd32e7c9af2afe"
+    "docs/assets/impossible-ocr-scene.png" = "ef3b6693c9c071a368f060ef622cea91a16de20fddb849272677944bbd5c99c6"
+    "docs/assets/social-preview.png" = "c9ecd3b99c9fcf63607686b64923d60ab256fea57d3d1e38dcbf5ccfef9b8ecd"
 }
 $binaryExtensions = @(
     ".7z", ".a", ".bmp", ".dll", ".dylib", ".exe", ".gif", ".gz", ".ico", ".jpeg",

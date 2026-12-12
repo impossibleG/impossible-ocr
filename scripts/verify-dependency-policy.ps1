@@ -68,7 +68,7 @@ try {
         return $matches[0]
     }
 
-    $null = Assert-ExactPackage "url" "2.5.8"
+    $null = Assert-ExactPackage "url" "2.5.9"
     $idna = Assert-ExactPackage "idna" "1.1.0"
     $null = Assert-ExactPackage "idna_adapter" "1.2.0"
     $image = Assert-ExactPackage "image" "0.25.6"

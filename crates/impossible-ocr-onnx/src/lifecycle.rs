@@ -1354,22 +1354,21 @@ async fn verify_ownership(
     }
 }
 
+#[cfg(unix)]
+fn sync_dir(path: &Path) -> Result<(), ModelStoreError> {
+    std::fs::File::open(path)
+        .map_err(ioe)?
+        .sync_all()
+        .map_err(ioe)
+}
+
+#[cfg(windows)]
 #[allow(clippy::unnecessary_wraps)] // Windows is infallible; Unix fsync is not.
 fn sync_dir(path: &Path) -> Result<(), ModelStoreError> {
-    #[cfg(unix)]
-    {
-        return std::fs::File::open(path)
-            .map_err(ioe)?
-            .sync_all()
-            .map_err(ioe);
-    }
-    #[cfg(windows)]
-    {
-        // All payload files and the ownership marker are individually flushed before the
-        // same-volume rename. Stable Rust does not expose a portable Windows directory flush.
-        let _ = path;
-        Ok(())
-    }
+    // All payload files and the ownership marker are individually flushed before the
+    // same-volume rename. Stable Rust does not expose a portable Windows directory flush.
+    let _ = path;
+    Ok(())
 }
 fn marker_for(m: &ModelBundleManifest, v: &VerifiedBundle) -> Marker {
     Marker {

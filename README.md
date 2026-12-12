@@ -17,6 +17,53 @@ every session passes warm-up. This fail-closed behavior is intentional.
   <img src="docs/assets/impossible-ocr-scene.png" alt="An eye scanning visual material into structured information" width="100%">
 </p>
 
+## Quick start from source
+
+Rust 1.88.0 is selected by `rust-toolchain.toml`. The runtime installer needs PowerShell 7 (`pwsh`).
+These steps use Windows x64, the platform with a recorded inference qualification. From a fresh clone,
+in PowerShell 7:
+
+```powershell
+git clone https://github.com/impossibleG/impossible-ocr
+cd impossible-ocr
+
+# 1. ONNX Runtime 1.28.0: downloads Microsoft's pinned release archive and checks every hash.
+$runtime = ./scripts/install-onnxruntime.ps1 -Action Install -Platform windows-x86_64 `
+  -RuntimeRoot "$PWD/runtime-artifacts" -AllowDownload
+
+# 2. PP-OCRv5 models: downloads the four pinned files from Hugging Face and checks every hash.
+$env:IMPOSSIBLE_OCR_MODEL_STORE = "$PWD/models"
+cargo run --locked --release -p impossible-ocr-server --features onnx-runtime -- models install
+
+# 3. Start the server with the local backend. The size and SHA-256 pin the exact library.
+$env:IMPOSSIBLE_OCR_RUNTIME_DIRECTORY = $runtime
+$env:IMPOSSIBLE_OCR_RUNTIME_LIBRARY = "onnxruntime.dll"
+$env:IMPOSSIBLE_OCR_RUNTIME_LIBRARY_BYTES = "15809848"
+$env:IMPOSSIBLE_OCR_RUNTIME_LIBRARY_SHA256 = "18370c375f07357fa5874344a9d9ac17e6b6fe1eb18b1dd209d79483b4470257"
+cargo run --locked --release -p impossible-ocr-server --features onnx-runtime
+```
+
+The runtime and model directories are ignored by git, and both install steps are safe to rerun. In a
+second terminal, wait for readiness, then read the text in this repository's header image:
+
+```powershell
+curl.exe -s http://127.0.0.1:8080/health/ready
+curl.exe -s http://127.0.0.1:8080/v1/ocr:raw `
+  -H "content-type: image/png" -H "x-image-format: png" `
+  -H "x-image-width: 2172" -H "x-image-height: 724" `
+  --data-binary "@docs/assets/impossible-ocr-header.png"
+```
+
+The response holds one page of recognized lines, each with its text, confidence, and polygon. For
+your own images, send the real format, width, and height, or use the JSON route `POST /v1/ocr` with
+base64 data (see the [OpenAPI contract](crates/impossible-ocr-server/openapi.yaml)). The same server
+also speaks unary gRPC on `127.0.0.1:50051` and MCP, either over HTTP at `/mcp` or over stdio with
+`--mcp-stdio`.
+
+On Linux x64, use `-Platform linux-x86_64`, `libonnxruntime.so.1.28.0`, `24268848` bytes, and SHA-256
+`1461ef7cc3d9e49982591721683cc3e3a55580aeca9a5254e7aac47b75ee4bab`. That archive is
+packaging-qualified, but inference on Linux has not been qualified yet (see below).
+
 ## Workspace
 
 - `impossible-ocr-domain`: validated raster input, options, errors, geometry, and canonical results.

@@ -64,8 +64,22 @@ offline: it never scans the machine, searches `PATH`, or downloads a model or ru
 bundle must already exist in an explicit model store, and the native library must be supplied with
 its exact byte length and lowercase SHA-256.
 
-An operator can populate the store from the four already-downloaded, pinned PaddlePaddle files. The
-command performs no network access and emits only a fixed JSON status object:
+Install the curated bundle into an explicit store with the `models install` command. It is the only
+model operation that uses the network: it downloads the four PaddlePaddle files over HTTPS from their
+pinned upstream revisions, verifies every byte length and SHA-256 while streaming, validates both
+configuration files, and promotes the complete bundle atomically. Rerunning it reports
+`already_verified`, and it repairs a bundle that no longer verifies. `models status` checks the store
+without network access and exits non-zero unless the bundle is verified. Both print one fixed JSON
+object and never echo paths or URLs:
+
+```text
+cargo run --locked --release -p impossible-ocr-server -- models install --model-store <absolute-model-store>
+cargo run --locked --release -p impossible-ocr-server -- models status --model-store <absolute-model-store>
+```
+
+`--model-store` can also come from `IMPOSSIBLE_OCR_MODEL_STORE`, the same variable the server reads.
+Hosts without network access can import the four already-downloaded, pinned files instead. That
+command performs no network access and emits the same kind of fixed JSON status object:
 
 ```text
 cargo run --locked -p impossible-ocr-server --bin import-model-bundle -- \

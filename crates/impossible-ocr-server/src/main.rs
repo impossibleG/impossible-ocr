@@ -4,13 +4,15 @@
 use std::path::PathBuf;
 use std::{net::SocketAddr, time::Duration};
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use impossible_ocr_pipeline::OcrBackend;
 use impossible_ocr_server::OcrServer;
 #[cfg(feature = "onnx-runtime")]
 use impossible_ocr_server::{OrtServerConfig, build_ort_server};
 use impossible_server_core::{CancellationToken, ServerLimits};
 use tokio::net::TcpListener;
+
+mod models;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -19,6 +21,9 @@ use tokio::net::TcpListener;
     about = "Local-first raster OCR server"
 )]
 struct Args {
+    /// Run a maintenance command instead of the server.
+    #[command(subcommand)]
+    command: Option<Command>,
     /// Loopback bind address. Public binding is intentionally not available in v0.1.
     #[arg(long, env = "IMPOSSIBLE_OCR_BIND", default_value = "127.0.0.1:8080")]
     bind: SocketAddr,
@@ -117,6 +122,12 @@ struct Args {
     runtime_cpu_budget: usize,
 }
 
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Install or inspect the curated OCR model bundle.
+    Models(models::ModelsArgs),
+}
+
 #[cfg(feature = "onnx-runtime")]
 impl Args {
     fn ort_config(&self) -> Result<Option<OrtServerConfig>, &'static str> {
@@ -174,7 +185,10 @@ impl Args {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = Args::parse();
+    let mut args = Args::parse();
+    if let Some(Command::Models(models)) = args.command.take() {
+        std::process::exit(models::run(models).await);
+    }
     if !args.bind.ip().is_loopback() || !args.grpc_bind.ip().is_loopback() {
         return Err("v0.1 only permits loopback binding".into());
     }

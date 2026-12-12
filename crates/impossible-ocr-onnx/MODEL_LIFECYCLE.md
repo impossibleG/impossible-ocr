@@ -6,7 +6,8 @@ PaddlePaddle PP-OCRv5 mobile detector and English mobile recognizer. Both ONNX g
 digests, and Apache-2.0 provenance.
 
 Opening `ModelStore` and normal server startup are offline operations. A caller must explicitly
-invoke `install` to use the HTTPS downloader or `import` to copy named local files. The downloader
+invoke `install` to use the HTTPS downloader or `import` to copy named local files. The server
+exposes these as `impossible-ocr models install` and the separate `import-model-bundle` binary. The downloader
 uses an exact host allowlist, bounded redirects, connect/idle/total timeouts, identity encoding,
 streaming byte limits, and streaming SHA-256 verification. Errors and debug output omit source
 URLs, redirect targets, query strings, and local paths.

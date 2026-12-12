@@ -43,4 +43,6 @@ Assert-Scan {
     [IO.File]::WriteAllBytes((Join-Path $Root "docs/assets/additional.png"), [byte[]](0, 1, 2, 3))
 } $false "additional binary"
 
+# The rejected fixtures above are expected results; do not report the last one as this script's exit code.
+$global:LASTEXITCODE = 0
 Write-Output "PASS: $script:Passed privacy binary allowlist assertions"

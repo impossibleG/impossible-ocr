@@ -54,8 +54,8 @@ curl.exe -s http://127.0.0.1:8080/v1/ocr:raw `
   --data-binary "@docs/assets/impossible-ocr-header.png"
 ```
 
-The response holds one page of recognized lines, each with its text, confidence, and polygon. For
-your own images, send the real format, width, and height, or use the JSON route `POST /v1/ocr` with
+The response holds one page of text blocks whose lines carry their text, confidence, and polygon.
+For the header image, the first line is `OCR` with a confidence of about 0.999. For your own images, send the real format, width, and height, or use the JSON route `POST /v1/ocr` with
 base64 data (see the [OpenAPI contract](crates/impossible-ocr-server/openapi.yaml)). The same server
 also speaks unary gRPC on `127.0.0.1:50051` and MCP, either over HTTP at `/mcp` or over stdio with
 `--mcp-stdio`.

@@ -6,7 +6,7 @@
   "target_triple": "x86_64-pc-windows-msvc",
   "profile": "paddlex-ocr-3.7-max960",
   "ort_crate_version": "2.0.0-rc.13",
-  "qualification_source_sha256": "bc2e8c2f14469b3af76e55ab469a3fddf6a19e512d20ee8b9a7d5fad2caa5c30",
+  "qualification_source_sha256": "17579096613f540e101bb149c3228eb6adc089071d849d16b69deb4c5025d871",
   "runtime": {
     "platform_record_sha256": "26756d3aa23b5fc7317326aeec99e72401c97b2fad902447a8b9a2be62fa776e",
     "identity": {
